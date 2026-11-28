@@ -1,0 +1,30 @@
+<h4 class="side-title">
+  {% if kind == 'heatmap' %}{{ 'Contingency heatmap' if ins.type == 'categorical' else 'Correlation heatmap' }}
+  {% elif kind == 'scatter' %}Scatter plot{% else %}Regression plot{% endif %}
+  · {{ label }}
+</h4>
+
+{% if ins.type == 'categorical' %}
+  {% set t = ins.test %}
+  {% if t.ok %}
+  <dl class="stat-grid">
+    <div><dt>χ² ({{ t.dof }} df)</dt><dd>{{ t.chi2|num(2) }}</dd></div>
+    <div><dt>p-value</dt><dd>{{ t.p_text }}</dd></div>
+    <div><dt>Cramér’s V</dt><dd>{{ '%.3f'|format(t.v) }}</dd></div>
+    <div><dt>Records tested</dt><dd>{{ t.n|num(0) }}</dd></div>
+  </dl>
+  {% endif %}
+{% else %}
+  {% set s = ins.summary %}
+  {% if s.ok %}
+  <dl class="stat-grid">
+    <div><dt>r with disease</dt><dd>{{ '%+.3f'|format(s.r) }}</dd></div>
+    <div><dt>p-value</dt><dd>{{ s.r_p_text }}</dd></div>
+    <div><dt>Readings used</dt><dd>{{ s.n|num(0) }}</dd></div>
+    <div><dt>Mean difference</dt><dd>{{ '%+.1f'|format(s.diff) }} {{ ins.unit }}</dd></div>
+  </dl>
+  {% endif %}
+  {% if kind == 'regression' %}
+    <p class="badge-note">Descriptive fit · not a medical prediction</p>
+  {% endif %}
+{% endif %}
