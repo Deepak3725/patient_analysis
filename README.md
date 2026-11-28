@@ -86,3 +86,7 @@ If the file is missing or unreadable, the page shows an explanatory message inst
   records are displayed.
 
 Run `python data_processing.py` to print the verification statistics.
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE).
