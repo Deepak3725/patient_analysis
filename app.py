@@ -179,6 +179,15 @@ def api_overview():
     return jsonify(chart=DASH.association_chart(_theme(), _compact()))
 
 
+@app.route("/healthz")
+def healthz():
+    """Health check for the hosting platform: 200 when the dataset is loaded, 503 otherwise."""
+    if DASH is None:
+        return jsonify(status="error", detail=LOAD_ERROR or "Data is not available."), 503
+    return jsonify(status="ok", records=len(DASH.df))
+
+
 if __name__ == "__main__":
+    # Local development only. In production the app is served by Gunicorn (see gunicorn.conf.py).
     import os
     app.run(debug=False, host="127.0.0.1", port=int(os.environ.get("PORT", "5000")))

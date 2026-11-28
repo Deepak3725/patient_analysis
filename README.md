@@ -19,7 +19,10 @@ Dashboard/
 ├── static/
 │   ├── style.css        Light/dark theme, responsive layout
 │   └── app.js           Filters, theme toggle, relationship plots, chart embedding
-├── requirements.txt
+├── requirements.txt     Pinned dependencies (incl. gunicorn for production)
+├── gunicorn.conf.py     Production server settings (auto-loaded by `gunicorn app:app`)
+├── render.yaml          Render Blueprint (build/start commands, health check)
+├── .python-version      Python version used on Render (3.12.8)
 └── Data_Analytics_/
     ├── patient_health_record.xls   Raw data (CSV text despite the .xls name)
     ├── cleaning (9) (1).ipynb
@@ -52,6 +55,22 @@ The raw file is looked up in `Data_Analytics_/` (`patient_health_record.xls`, `.
 `Patient_Health_Records_Raw (1).csv`). To use another location, set
 `PATIENT_DATA_PATH` before starting, e.g. `$env:PATIENT_DATA_PATH="C:\path\file.csv"`.
 If the file is missing or unreadable, the page shows an explanatory message instead of failing.
+
+## Deploy on Render
+
+| Setting | Value |
+|---|---|
+| Runtime | Python 3 (version pinned to 3.12.8 by `.python-version`) |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `gunicorn app:app` |
+| Health check path | `/healthz` |
+
+`gunicorn app:app` automatically reads `gunicorn.conf.py`, which binds to `0.0.0.0:$PORT`
+(Render sets `PORT`), uses 1 worker × 4 threads, and preloads the dataset once. Override with the
+`WEB_CONCURRENCY`, `GUNICORN_THREADS` or `GUNICORN_TIMEOUT` environment variables if needed.
+`/healthz` returns `200 {"status": "ok"}` when the dataset is loaded and `503` otherwise.
+`render.yaml` lets you create the service as a Render Blueprint; an existing service created in the
+dashboard can keep using the same build/start commands above.
 
 ## How updates work
 
