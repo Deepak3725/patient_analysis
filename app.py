@@ -39,6 +39,11 @@ def _pct(v, digits=1):
 app.add_template_filter(dp.lc, "lc")
 
 
+@app.context_processor
+def _strength_words():
+    return {"strength": dp.STRENGTH_WORD}
+
+
 @app.template_filter("num")
 def _num(v, digits=1):
     if v is None or (isinstance(v, float) and math.isnan(v)):
@@ -123,24 +128,30 @@ def api_view():
     ins = DASH.insight(col)
     ov = dp.overall(DASH.df)
 
+    strength = dp.STRENGTH_WORD
     if ftype == "categorical":
         t = ins["test"]
+        known = [g for g in ins["groups"] if g["tested"]]
+        top = max(known, key=lambda g: g["rate"]) if known else None
         metrics = {
-            "factor_value": f"V = {t['v']:.3f}" if t.get("ok") else "—",
-            "factor_caption": f"Cramér’s V · {t['effect']}" if t.get("ok") else "Test unavailable",
-            "used": f"{t['n']:,}",
-            "used_caption": f"{t['n'] / ov['n'] * 100:.0f}% of labelled records",
-            "used_pct": round(t["n"] / ov["n"] * 100, 1),
+            "factor_value": strength[t["effect"]] if t.get("ok") else "—",
+            "factor_caption": f"Correlation {t['v']:.2f} (0 = no link, 1 = perfect)" if t.get("ok") else "Not enough data",
+            "used_label": "Group with most disease",
+            "used": f"{top['rate']:.1f}%" if top else "—",
+            "used_caption": f"{top['group']} ({top['n']:,} patients)" if top else "",
+            "used_pct": round(top["rate"], 1) if top else None,
         }
     else:
         s = ins["summary"]
+        ok = s.get("ok")
+        unit = ins["unit"]
         metrics = {
-            "factor_value": f"r = {s['r']:+.3f}" if s.get("ok") else "—",
-            "factor_caption": (f"point-biserial r · {s['effect']}" if s.get("ok")
-                               else "Correlation unavailable"),
-            "used": f"{s['n']:,}",
-            "used_caption": f"{s['n'] / ov['n'] * 100:.0f}% have a real reading",
-            "used_pct": round(s["n"] / ov["n"] * 100, 1),
+            "factor_value": strength[s["effect"]] if ok else "—",
+            "factor_caption": f"Correlation {s['r']:+.2f} (0 = no link, ±1 = perfect)" if ok else "Not enough data",
+            "used_label": "Average · patients with disease",
+            "used": f"{s['groups'][1]['mean']:.1f} {unit}" if ok else "—",
+            "used_caption": f"vs {s['groups'][0]['mean']:.1f} {unit} without disease" if ok else "",
+            "used_pct": None,
         }
 
     return jsonify(
@@ -163,8 +174,8 @@ def api_relationship():
         raise ValueError(f"Unknown plot type '{kind}'.")
     if not kinds[kind]:
         return jsonify(factor=col, kind=kind, chart=None, kinds=kinds, unavailable=True,
-                       message=(f"{kind.capitalize()} plots need a numeric reading on the x-axis. "
-                                f"{dp.factor_label(col)} is categorical, so use the heatmap instead."))
+                       message=(f"This chart works only for number readings (BMI, age, blood pressure, "
+                                f"heart rate). For {dp.factor_label(col).lower()}, use the heatmap."))
     chart = DASH.relationship_chart(col, kind, theme, _compact())
     ins = DASH.insight(col)
     return jsonify(factor=col, kind=kind, kinds=kinds, chart=chart, empty=chart is None,

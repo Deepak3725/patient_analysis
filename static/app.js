@@ -14,7 +14,7 @@
 
   const $ = (id) => document.getElementById(id);
   const els = {
-    factor: $("factor"), measure: $("measure"), type: $("factor-type"),
+    factor: $("factor"), measure: $("measure"),
     mainTitle: $("main-title"), mainEyebrow: $("main-eyebrow"), insight: $("insight"),
     kpiLabel: $("kpi-factor-label"), kpiValue: $("kpi-factor-value"), kpiCaption: $("kpi-factor-caption"),
     kpiUsed: $("kpi-used"), kpiUsedCaption: $("kpi-used-caption"),
@@ -108,7 +108,6 @@
       els.measure.appendChild(opt);
     }
     els.measure.value = state.measure;
-    els.type.textContent = type === "numeric" ? "Numeric reading" : "Categorical";
   }
 
   // ------------------------------------------------------------ main view
@@ -121,15 +120,20 @@
       state.measure = d.measure;
       els.measure.value = d.measure;
       const mLabel = els.measure.options[els.measure.selectedIndex]?.textContent || "";
-      els.mainEyebrow.textContent = `Main comparison · ${mLabel}`;
+      els.mainEyebrow.textContent = `Main chart · ${mLabel}`;
       els.mainTitle.textContent = `${d.factor_label} and disease status`;
-      els.kpiLabel.textContent = d.factor_label;
+      els.kpiLabel.textContent = d.factor_label.toLowerCase();
       els.kpiValue.textContent = d.metrics.factor_value;
       els.kpiCaption.textContent = d.metrics.factor_caption;
       els.kpiUsed.textContent = d.metrics.used;
       els.kpiUsedCaption.textContent = d.metrics.used_caption;
       const ring = document.getElementById("kpi-used-ring");
-      if (ring) ring.style.setProperty("--p", d.metrics.used_pct || 0);
+      const usedLabel = document.getElementById("kpi-used-label");
+      if (usedLabel) usedLabel.textContent = d.metrics.used_label;
+      if (ring) {
+        ring.hidden = d.metrics.used_pct == null;
+        ring.style.setProperty("--p", d.metrics.used_pct || 0);
+      }
       els.insight.innerHTML = d.insight_html; // server-rendered, auto-escaped template
       await embed("main-chart", d.chart, "No records are available for this factor and measure.");
     } catch (err) {
@@ -145,7 +149,7 @@
     const rules = KIND_RULES[type];
     let note = "";
     if (!rules[state.kind]) {
-      note = `${state.kind === "scatter" ? "Scatter" : "Regression"} plots need a numeric reading, so the heatmap is shown for ${FACTOR_LABEL[state.factor]}.`;
+      note = `${state.kind === "scatter" ? "Scatter" : "Trend"} plots work only for number readings, so the heatmap is shown for ${FACTOR_LABEL[state.factor].toLowerCase()}.`;
       state.kind = "heatmap";
     }
     document.querySelectorAll(".seg-btn").forEach(btn => {
@@ -154,7 +158,7 @@
       btn.setAttribute("aria-disabled", String(!enabled));
       btn.setAttribute("aria-checked", String(k === state.kind));
       btn.tabIndex = k === state.kind ? 0 : -1;
-      btn.title = enabled ? "" : "Available for numeric readings only (BMI, age, blood pressure, heart rate)";
+      btn.title = enabled ? "" : "Only for number readings (BMI, age, blood pressure, heart rate)";
     });
     els.relNote.textContent = note;
   }
@@ -179,7 +183,7 @@
     state.relOpen = open;
     els.relPanel.hidden = !open;
     els.relToggle.setAttribute("aria-expanded", String(open));
-    els.relToggle.querySelector("span").textContent = open ? "Close relationship plots" : "Open relationship plots";
+    els.relToggle.querySelector("span").textContent = open ? "Hide more charts" : "Show more charts";
     syncHash();
     if (open) loadRelationship();
   }
@@ -187,7 +191,7 @@
   function selectKind(kind) {
     const rules = KIND_RULES[FACTOR_TYPE[state.factor]];
     if (!rules[kind]) {
-      toast(`${kind === "scatter" ? "Scatter" : "Regression"} plots are available for numeric readings only.`);
+      toast(`${kind === "scatter" ? "Scatter" : "Trend"} plots work only for number readings (BMI, age, blood pressure, heart rate).`);
       return;
     }
     state.kind = kind;

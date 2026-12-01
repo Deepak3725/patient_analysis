@@ -1,82 +1,62 @@
-{% macro meter(value, label, effect) %}
+{% macro meter(value, effect) %}
   {% set pos = [[value / 0.5 * 100, 0]|max, 100]|min %}
-  <div class="meter" role="img" aria-label="{{ label }} {{ '%.3f'|format(value) }}, {{ effect }} association">
+  <div class="meter" role="img" aria-label="Correlation with disease {{ '%.2f'|format(value) }}, {{ strength[effect]|lower }} link">
     <div class="meter-head">
-      <span class="meter-title">Association strength</span>
-      <span class="pill pill-{{ effect }}">{{ effect }}</span>
+      <span class="meter-title">Correlation with disease</span>
+      <span class="pill pill-{{ effect }}">{{ strength[effect] }} link</span>
     </div>
     <div class="meter-track">
       <span class="zone z-neg" style="width:20%"></span><span class="zone z-small" style="width:40%"></span><span class="zone z-mod" style="width:40%"></span>
       <span class="meter-fill" style="width: {{ '%.1f'|format(pos) }}%"></span>
-      <span class="meter-dot" style="left: {{ '%.1f'|format(pos) }}%"><b>{{ '%.3f'|format(value) }}</b></span>
+      <span class="meter-dot" style="left: {{ '%.1f'|format(pos) }}%"><b>{{ '%.2f'|format(value) }}</b></span>
     </div>
-    <div class="meter-scale"><span>0</span><span style="left:20%">0.1</span><span style="left:60%">0.3</span><span class="end">0.5</span></div>
-    <div class="meter-labels"><span>negligible</span><span>small</span><span>moderate+</span></div>
+    <div class="meter-labels"><span>very weak</span><span>weak</span><span>moderate / strong</span></div>
   </div>
 {% endmacro %}
 
 {% if ins.type == 'categorical' %}
   {% set t = ins.test %}
-  <table class="mini-table" aria-label="Disease rate by {{ ins.label|lc }}">
-    <thead><tr><th scope="col">Group</th><th scope="col" class="r">n</th><th scope="col" class="r">Rate</th></tr></thead>
+  <table class="mini-table" aria-label="Share of patients with disease by {{ ins.label|lc }}">
+    <thead><tr><th scope="col">Group</th><th scope="col" class="r">Patients</th><th scope="col" class="r">With disease</th></tr></thead>
     <tbody>
     {% for g in ins.groups %}
       <tr class="{{ '' if g.tested else 'is-muted' }}">
-        <th scope="row">{{ g.group }}{% if not g.tested %} <span class="tag" title="Excluded from the chi-square test">not tested</span>{% endif %}</th>
+        <th scope="row">{{ g.group }}</th>
         <td class="r">{{ g.n|num(0) }}</td>
         <td class="r">
           <span class="rate-cell">
             <span class="rate-bar" aria-hidden="true"><span style="width: {{ '%.1f'|format(g.rate) }}%"></span><i style="left: {{ '%.1f'|format(overall.rate) }}%"></i></span>
             <b>{{ g.rate|pct }}</b>
-            {% if g.tested and g.rate > overall.rate %}<span class="arrow up" title="Above overall rate">▲</span>{% elif g.tested %}<span class="arrow down" title="Below overall rate">▼</span>{% else %}<span class="arrow"> </span>{% endif %}
+            {% if g.tested and g.rate > overall.rate %}<span class="arrow up" title="Higher than average">▲</span>{% elif g.tested %}<span class="arrow down" title="Lower than average">▼</span>{% else %}<span class="arrow"> </span>{% endif %}
           </span>
         </td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
+  <p class="muted small">▲ higher than the average of {{ overall.rate|pct }} &nbsp;·&nbsp; ▼ lower than average</p>
 
   {% if t.ok %}
-  {{ meter(t.v, "Cramér's V", t.effect) }}
-  <dl class="stat-grid">
-    <div><dt>χ² ({{ t.dof }} df)</dt><dd>{{ t.chi2|num(2) }}</dd></div>
-    <div><dt>p-value</dt><dd>{{ t.p_text }}</dd></div>
-    <div><dt>Cramér’s V</dt><dd>{{ '%.3f'|format(t.v) }}</dd></div>
-    <div><dt>Records tested</dt><dd>{{ t.n|num(0) }}</dd></div>
-  </dl>
+  {{ meter(t.v, t.effect) }}
   {% endif %}
-
-  {% if ins.sensitivity %}
-    {% set s = ins.sensitivity %}
-    <div class="compare-chips" title="Cholesterol entries 190 → Normal and 250 → High were mapped; this repeats the test without them">
-      <span class="chip-label">Without mapped 190/250 rows</span>
-      {% for g in s.groups %}<span class="chip">{{ g.group }} <b>{{ g.rate|pct }}</b></span>{% endfor %}
-      <span class="chip">V <b>{{ '%.3f'|format(s.test.v) }}</b></span>
-    </div>
-  {% endif %}
+  {% if ins.text %}<p class="plain-finding"><strong>What this means:</strong> {{ ins.text }}</p>{% endif %}
 
 {% else %}
   {% set s = ins.summary %}
   {% if s.ok %}
     {% set a = s.groups[0] %}{% set b = s.groups[1] %}
-    {% set lo = [a.mean, b.mean]|min %}{% set hi = [a.mean, b.mean]|max %}
-    <div class="dumbbell" role="img" aria-label="Mean {{ ins.label|lc }}: no disease {{ a.mean|num(1) }}, disease {{ b.mean|num(1) }} {{ ins.unit }}">
+    <div class="dumbbell" role="img" aria-label="Average {{ ins.label|lc }}: no disease {{ a.mean|num(1) }}, disease {{ b.mean|num(1) }} {{ ins.unit }}">
       {% for g in s.groups %}
       <div class="db-row">
         <span class="db-name"><span class="swatch swatch-{{ 'yes' if g.status == 1 else 'no' }}"></span>{{ g.group }}</span>
         <span class="db-val"><b>{{ g.mean|num(1) }}</b> <small>{{ ins.unit }}</small></span>
-        <span class="db-n">n = {{ g.n|num(0) }}</span>
+        <span class="db-n">{{ g.n|num(0) }} patients</span>
       </div>
       {% endfor %}
-      <div class="db-diff {{ 'up' if s.diff > 0 else 'down' }}">{{ '▲' if s.diff > 0 else '▼' }} {{ '%+.1f'|format(s.diff) }} {{ ins.unit }} <small>with disease</small></div>
+      <div class="db-diff {{ 'up' if s.diff > 0 else 'down' }}">{{ '▲' if s.diff > 0 else '▼' }} {{ '%+.1f'|format(s.diff) }} {{ ins.unit }} <small>in patients with disease</small></div>
     </div>
-    {{ meter(s.r|abs, "Absolute r", s.effect) }}
-    <dl class="stat-grid">
-      <div><dt>Correlation r</dt><dd>{{ '%+.3f'|format(s.r) }}</dd></div>
-      <div><dt>p-value</dt><dd>{{ s.r_p_text }}</dd></div>
-      <div><dt>Median (no / yes)</dt><dd>{{ a.median|num(1) }} / {{ b.median|num(1) }}</dd></div>
-      <div><dt>Readings used</dt><dd>{{ s.n|num(0) }}</dd></div>
-    </dl>
+    {{ meter(s.r|abs, s.effect) }}
+    {% if ins.text %}<p class="plain-finding"><strong>What this means:</strong> {{ ins.text }}</p>{% endif %}
   {% else %}
     <p class="muted small">Not enough readings to compare.</p>
   {% endif %}

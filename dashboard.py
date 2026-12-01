@@ -175,9 +175,9 @@ def categorical_rate_chart(df, col, T):
         n_txt=[f"n = {_fmt_int(x['n'])}" for x in g],
         color=[T["accent"] if x["tested"] else T["unknown"] for x in g],
         hatch=["" if x["tested"] else "/" for x in g],
-        note=["Included in test" if x["tested"] else "Not included in chi-square test" for x in g],
+        note=["Known" if x["tested"] else "Not recorded" for x in g],
     ))
-    p = _base(T, f"Disease rate by {dp.lc(label)}", x_range=[x["group"] for x in g], y_range=(0, 100))
+    p = _base(T, f"% of patients with disease, by {dp.lc(label)}", x_range=[x["group"] for x in g], y_range=(0, 100))
     p.vbar(x="group", top="rate", width=0.6, source=src, fill_color="color", line_color=None,
            hatch_pattern="hatch", hatch_color=T["muted"], hatch_alpha=0.35, hatch_scale=8,
            border_radius=6, hover_fill_color=T["warm"], hover_line_color=None)
@@ -189,14 +189,14 @@ def categorical_rate_chart(df, col, T):
                       line_dash=[6, 4], line_width=1.8))
     ref = p.line([g[0]["group"]] * 2, [float("nan")] * 2, line_color=T["warm"], line_dash=[6, 4],
                  line_width=1.8)
-    p.add_layout(Legend(items=[LegendItem(label=f"Overall rate {ov['rate']:.1f}%", renderers=[ref])]),
+    p.add_layout(Legend(items=[LegendItem(label=f"Average for all patients {ov['rate']:.1f}%", renderers=[ref])]),
                  "above")
     _style_legend(p, T, location="top_right")
-    p.yaxis.axis_label = "Records with disease (%)"
+    p.yaxis.axis_label = "Patients with disease (%)"
     p.xaxis.axis_label = label
     p.yaxis.formatter = NumeralTickFormatter(format="0")
     p.add_tools(HoverTool(tooltips=_tip([(label, "@group"), ("Disease rate", "@rate_txt"),
-                                         ("With disease", "@k of @n"), ("Status", "@note")])))
+                                         ("With disease", "@k of @n patients")])))
     return p
 
 
@@ -214,7 +214,7 @@ def categorical_count_chart(df, col, T):
         nd_txt=[_fmt_int(x["no_disease"]) for x in g], d_txt=[_fmt_int(x["disease"]) for x in g],
         share=[f"{x['n'] / sum(total) * 100:.1f}%" for x in g],
     ))
-    p = _base(T, f"Record count by {dp.lc(label)}", x_range=[x["group"] for x in g],
+    p = _base(T, f"Number of patients by {dp.lc(label)}", x_range=[x["group"] for x in g],
               y_range=(0, max(total) * 1.16))
     rs = p.vbar_stack(STATUS_LABELS, x="group", width=0.6, source=src,
                       color=[T["no"], T["yes"]], line_color=T["panel"], line_width=1.5,
@@ -225,11 +225,11 @@ def categorical_count_chart(df, col, T):
                            LegendItem(label="Disease", renderers=[rs[1]])])
     p.add_layout(legend, "above")
     _style_legend(p, T, location="top_left")
-    p.yaxis.axis_label = "Records"
+    p.yaxis.axis_label = "Patients"
     p.xaxis.axis_label = label
     p.yaxis.formatter = NumeralTickFormatter(format="0,0")
     p.add_tools(HoverTool(renderers=list(rs), tooltips=_tip([
-        (label, "@group"), ("Records", "@total_txt (@share of labelled)"),
+        (label, "@group"), ("Patients", "@total_txt (@share of all)"),
         ("No disease", "@nd_txt"), ("Disease", "@d_txt")])))
     return p
 
@@ -249,7 +249,7 @@ def numeric_mean_chart(df, col, T):
         ci_txt=[f"± {x['ci']:.2f}" for x in g],
     ))
     top = max(x["mean"] + x["ci"] for x in g)
-    p = _base(T, f"Mean {dp.lc(meta['label'])} by disease status", x_range=STATUS_LABELS,
+    p = _base(T, f"Average {dp.lc(meta['label'])}: with vs without disease", x_range=STATUS_LABELS,
               y_range=(0, top * 1.22))
     p.vbar(x="status", top="mean", width=0.5, source=src, fill_color="color", line_color=None,
            border_radius=6, hover_fill_alpha=0.75)
@@ -260,11 +260,10 @@ def numeric_mean_chart(df, col, T):
                           text_align="center", **_label(T, "13px", bold=True, glyph=True)))
     p.add_layout(LabelSet(x="status", y="upper", text="n_txt", source=src, y_offset=7,
                           text_align="center", **_label(T, "11px", T["muted"], glyph=True)))
-    p.yaxis.axis_label = f"Mean {dp.lc(meta['label'])} ({meta['unit']})"
-    p.xaxis.axis_label = "Disease status · bars = mean, whiskers = 95% CI"
-    p.add_tools(HoverTool(tooltips=_tip([("Status", "@status"), ("Mean", "@mean_txt"),
-                                         ("95% CI", "@ci_txt"), ("Median", "@median"),
-                                         ("Std. dev.", "@sd"), ("Readings", "@n_txt")])))
+    p.yaxis.axis_label = f"Average {dp.lc(meta['label'])} ({meta['unit']})"
+    p.xaxis.axis_label = "Bar = average · thin line = likely range of the average"
+    p.add_tools(HoverTool(tooltips=_tip([("Group", "@status"), ("Average", "@mean_txt"),
+                                         ("Middle value", "@median"), ("Patients", "@n_txt")])))
     return p
 
 
@@ -287,7 +286,7 @@ def numeric_box_chart(df, col, T):
     lo = min(x["lo"] for x in g)
     hi = max(x["hi"] for x in g)
     pad = (hi - lo) * 0.14
-    p = _base(T, f"{meta['label']} distribution by disease status", x_range=STATUS_LABELS,
+    p = _base(T, f"Spread of {dp.lc(meta['label'])}: with vs without disease", x_range=STATUS_LABELS,
               y_range=(lo - pad * 0.5, hi + pad))
     p.add_layout(Whisker(source=src, base="status", upper="hi", lower="lo", line_color=T["muted"],
                          line_width=1.3, upper_head=None, lower_head=None))
@@ -298,15 +297,15 @@ def numeric_box_chart(df, col, T):
     p.rect(x="status", y="med", width=0.42, height=0.0001, source=src, line_color=T["panel"],
            line_width=2.5)
     p.scatter(x="status", y="mean", source=src, marker="diamond", size=13,
-              fill_color=T["panel"], line_color=T["text"], line_width=1.4, legend_label="Mean")
+              fill_color=T["panel"], line_color=T["text"], line_width=1.4, legend_label="Average")
     p.add_layout(LabelSet(x="status", y="hi", text="n_txt", source=src, y_offset=8,
                           text_align="center", **_label(T, "11.5px", T["muted"], glyph=True)))
     p.yaxis.axis_label = f"{meta['label']} ({meta['unit']})"
-    p.xaxis.axis_label = "Disease status"
+    p.xaxis.axis_label = "Box = middle half of patients · line in box = middle value"
     _style_legend(p, T, location="top_right")
     p.add_tools(HoverTool(renderers=[box], tooltips=_tip([
-        ("Status", "@status"), ("Median", "@med_txt"), ("Mean", "@mean_txt"),
-        ("Middle 50%", "@stat_txt"), ("Full range", "@range_txt"), ("Readings", "@n_txt")])))
+        ("Group", "@status"), ("Middle value", "@med_txt"), ("Average", "@mean_txt"),
+        ("Most patients fall between", "@stat_txt"), ("Lowest – highest", "@range_txt"), ("Patients", "@n_txt")])))
     return p
 
 
@@ -334,7 +333,7 @@ def categorical_heatmap(df, col, T):
             rows["n"].append(_fmt_int(x["n"]))
     src = ColumnDataSource(rows)
     groups = [x["group"] for x in g][::-1]
-    p = _base(T, f"{label} × disease status · heatmap of row percentages", x_range=STATUS_LABELS,
+    p = _base(T, f"{label} and disease · % of each group", x_range=STATUS_LABELS,
               y_range=FactorRange(*groups), height=max(300, 74 * len(groups) + 120))
     p.rect(x="status", y="group", width=0.97, height=0.94, source=src, fill_color="color",
            line_color=T["panel"], line_width=3, border_radius=8)
@@ -356,11 +355,11 @@ def categorical_heatmap(df, col, T):
     else:
         p.add_layout(cb, "right")
     p.ygrid.grid_line_color = None
-    p.xaxis.axis_label = "Disease status · % of group · count"
+    p.xaxis.axis_label = "% of the group · number of patients"
     p.yaxis.axis_label = label
     p.add_tools(HoverTool(tooltips=_tip([(label, "@group"), ("Status", "@status"),
                                          ("Share of group", "@pct{0.1}%"),
-                                         ("Records", "@cnt of @n")])))
+                                         ("Patients", "@cnt of @n")])))
     return p
 
 
@@ -387,7 +386,7 @@ def correlation_heatmap(df, col, T):
             data["n"].append(_fmt_int(counts[i, j]))
             data["hl"].append(sel is not None and (i == sel or j == sel))
     src = ColumnDataSource(data)
-    p = _base(T, f"Correlation matrix · {dp.factor_label(col)} highlighted, available pairs only",
+    p = _base(T, f"How health readings move together · {dp.factor_label(col)} highlighted",
               x_range=names, y_range=names[::-1], height=520)
     p.rect(x="x", y="y", width=0.96, height=0.94, source=src, fill_color="color",
            line_color=T["panel"], line_width=2, border_radius=6)
@@ -400,7 +399,7 @@ def correlation_heatmap(df, col, T):
     mapper = LinearColorMapper(palette=pal, low=-cap, high=cap)
     corr_cb = ColorBar(color_mapper=mapper, width=12, background_fill_color=T["panel"],
                           major_label_text_color=T["muted"], major_label_text_font=FONT,
-                          title="Pearson r (scale capped at ±0.25)", title_text_color=T["muted"],
+                          title="Correlation (− opposite · + together)", title_text_color=T["muted"],
                           title_text_font=FONT, title_text_font_style="normal", bar_line_color=None,
                           major_tick_line_color=None)
     if T.get("compact"):
@@ -410,8 +409,8 @@ def correlation_heatmap(df, col, T):
         p.add_layout(corr_cb, "right")
     p.xaxis.major_label_orientation = 0.9 if T.get("compact") else 0.6
     p.ygrid.grid_line_color = None
-    p.add_tools(HoverTool(tooltips=_tip([("Row", "@y"), ("Column", "@x"), ("r", "@r{+0.000}"),
-                                         ("Paired readings", "@n")])))
+    p.add_tools(HoverTool(tooltips=_tip([("Reading 1", "@y"), ("Reading 2", "@x"), ("Correlation", "@r{+0.00}"),
+                                         ("Patients with both", "@n")])))
     return p
 
 
@@ -431,8 +430,8 @@ def numeric_scatter(df, col, T, regression=False):
     status = np.where(y == 1, "Disease", "No disease")
     src = ColumnDataSource(dict(x=x, y=yj, status=status,
                                 color=np.where(y == 1, T["yes"], T["no"])))
-    title = (f"{meta['label']} vs disease status · descriptive regression fit" if regression
-             else f"{meta['label']} vs disease status · scatter with vertical jitter")
+    title = (f"{meta['label']} and disease · trend" if regression
+             else f"{meta['label']} and disease · each dot is a patient")
     pad = (x.max() - x.min()) * 0.04
     p = _base(T, title, y_range=(-0.3, 1.3), x_range=(x.min() - pad, x.max() + pad), height=460,
               output_backend="canvas")
@@ -444,9 +443,9 @@ def numeric_scatter(df, col, T, regression=False):
     p.add_tools(HoverTool(renderers=[pts], tooltips=_tip([
         (meta["label"], f"@x{{0.0}} {meta['unit']}"), ("Status", "@status")])))
     p.yaxis.ticker = [0, 1]
-    p.yaxis.major_label_overrides = {0: "No disease (0)", 1: "Disease (1)"}
+    p.yaxis.major_label_overrides = {0: "No disease", 1: "Disease"}
     p.xaxis.axis_label = f"{meta['label']} ({meta['unit']})"
-    p.yaxis.axis_label = "Disease status"
+    p.yaxis.axis_label = ""
 
     items = []
     if not regression:
@@ -454,10 +453,10 @@ def numeric_scatter(df, col, T, regression=False):
             m = x[y == status_val].mean()
             seg = p.segment(x0=m, x1=m, y0=status_val - 0.22, y1=status_val + 0.22,
                             line_color=T["text"], line_width=2.5)
-            p.add_layout(Label(x=m, y=status_val + 0.24, text=f"mean {m:.1f}", text_align="center",
+            p.add_layout(Label(x=m, y=status_val + 0.24, text=f"average {m:.1f}", text_align="center",
                                **_label(T, "11.5px", bold=True)))
             if status_val == 0:
-                items.append(LegendItem(label="Group mean", renderers=[seg]))
+                items.append(LegendItem(label="Group average", renderers=[seg]))
         dummy_no = p.scatter([np.nan], [np.nan], fill_color=T["no"], line_color=None, size=9)
         dummy_yes = p.scatter([np.nan], [np.nan], fill_color=T["yes"], line_color=None, size=9)
         items = [LegendItem(label="No disease", renderers=[dummy_no]),
@@ -476,21 +475,21 @@ def numeric_scatter(df, col, T, regression=False):
             b0, b1 = fit
             curve = p.line(grid, 1 / (1 + np.exp(-(b0 + b1 * grid))), line_color=T["accent"],
                            line_width=3)
-            items.append(LegendItem(label="Fitted logistic curve", renderers=[curve]))
+            items.append(LegendItem(label="Trend curve", renderers=[curve]))
         slope, intercept = np.polyfit(x, y, 1)
         lin = p.line(grid, intercept + slope * grid, line_color=T["warm"], line_width=2,
                      line_dash=[6, 4])
-        items.append(LegendItem(label="Least-squares line", renderers=[lin]))
+        items.append(LegendItem(label="Straight trend line", renderers=[lin]))
         bins_r = p.scatter(x="x", y="y", size="size", source=bsrc, fill_color=T["panel"],
                            line_color=T["text"], line_width=1.8)
-        items.append(LegendItem(label="Observed share in decile bin", renderers=[bins_r]))
+        items.append(LegendItem(label="Actual % with disease (patients grouped by reading)", renderers=[bins_r]))
         p.add_tools(HoverTool(renderers=[bins_r], tooltips=_tip([
-            (f"Bin mean {meta['label']}", f"@x{{0.0}} {meta['unit']}"),
-            ("Share with disease", "@rate_txt"), ("Readings in bin", "@n")])))
-        p.yaxis.axis_label = "Disease status / share with disease"
+            (f"Average {meta['label']}", f"@x{{0.0}} {meta['unit']}"),
+            ("With disease", "@rate_txt"), ("Patients in group", "@n")])))
+        p.yaxis.axis_label = "Share of patients with disease"
         p.yaxis.ticker = [0, 0.25, 0.5, 0.75, 1]
-        p.yaxis.major_label_overrides = {0: "0 · No disease", 0.25: "25%", 0.5: "50%",
-                                         0.75: "75%", 1: "1 · Disease"}
+        p.yaxis.major_label_overrides = {0: "0%", 0.25: "25%", 0.5: "50%",
+                                         0.75: "75%", 1: "100%"}
         p.ygrid.ticker = [0, 0.25, 0.5, 0.75, 1]
     legend = Legend(items=items)
     p.add_layout(legend, "above")
@@ -506,17 +505,18 @@ def association_chart(df, T):
     src = ColumnDataSource(dict(
         label=[r["label"] for r in rows], effect=[r["effect"] for r in rows],
         color=[T["accent"] if r["type"] == "categorical" else T["warm"] for r in rows],
-        metric=[r["metric"] for r in rows], p=[r["p_text"] for r in rows],
         n=[_fmt_int(r["n"]) for r in rows],
-        kind=["Categorical (Cramér's V)" if r["type"] == "categorical" else "Numeric (|r|)" for r in rows],
-        txt=[f"{r['effect']:.3f}" if T.get("compact") else f"{r['effect']:.3f}  ·  p {r['p_text']}"
+        kind=["Patient detail / lifestyle" if r["type"] == "categorical" else "Health reading" for r in rows],
+        strength=[dp.STRENGTH_WORD[dp.effect_label_r(r["effect"])] for r in rows],
+        txt=[f"{r['effect']:.2f}" if T.get("compact") else
+             f"{r['effect']:.2f}  ·  {dp.STRENGTH_WORD[dp.effect_label_r(r['effect'])].lower()}"
              for r in rows],
     ))
     short = {"Systolic blood pressure": "Systolic BP", "Diastolic blood pressure": "Diastolic BP",
              "Cholesterol level": "Cholesterol", "Diabetes status": "Diabetes"}
     if T.get("compact"):
         src.data["label"] = [short.get(l, l) for l in src.data["label"]]
-    p = _base(T, "Association strength · all factors",
+    p = _base(T, "Correlation with disease · all factors",
               y_range=list(src.data["label"]),
               x_range=(0, max(r["effect"] for r in rows) * (1.3 if T.get("compact") else 1.45)),
               height=420, min_border_left=10)
@@ -527,20 +527,19 @@ def association_chart(df, T):
     p.add_layout(Span(location=0.1, dimension="height", line_color=T["muted"], line_dash=[4, 4],
                       line_width=1.2))
     p.add_layout(Label(x=0.1, y=0, y_units="screen", x_offset=5, y_offset=4,
-                       text="0.1" if T.get("compact") else "0.1 ≈ start of a small effect", **_label(T, "11px", T["muted"])))
+                       text="0.1" if T.get("compact") else "below 0.1 = very weak link", **_label(T, "11px", T["muted"])))
     d1 = p.hbar(y=[rows[0]["label"]], right=[0], height=0, fill_color=T["accent"], line_color=None)
     d2 = p.hbar(y=[rows[0]["label"]], right=[0], height=0, fill_color=T["warm"], line_color=None)
-    p.add_layout(Legend(items=[LegendItem(label="Categorical · Cramér's V", renderers=[d1]),
-                               LegendItem(label="Numeric · |point-biserial r|", renderers=[d2])]),
+    p.add_layout(Legend(items=[LegendItem(label="Patient details & lifestyle", renderers=[d1]),
+                               LegendItem(label="Health readings", renderers=[d2])]),
                  "above")
     _style_legend(p, T)
     p.ygrid.grid_line_color = None
     p.xgrid.grid_line_color = T["grid"]
     p.xgrid.grid_line_dash = [2, 4]
-    p.xaxis.axis_label = "Effect size (0 = no association)"
+    p.xaxis.axis_label = "Correlation with disease (0 = no link)"
     p.add_tools(HoverTool(tooltips=_tip([("Factor", "@label"), ("Type", "@kind"),
-                                         ("Effect size", "@effect{0.000}"), ("p-value", "@p"),
-                                         ("Records used", "@n")])))
+                                         ("Correlation", "@effect{0.00}"), ("Link", "@strength")])))
     return p
 
 
@@ -571,6 +570,14 @@ def _strength_sentence(effect, metric):
     }[effect]
 
 
+MEANING = {
+    "negligible": "The groups are almost the same, so this factor makes little difference.",
+    "small": "There is a real difference, but this factor alone cannot tell you who has the disease.",
+    "moderate": "This is a clear difference worth paying attention to.",
+    "large": "This is a strong difference worth paying close attention to.",
+}
+
+
 def categorical_insight(df, col):
     s = dp.categorical_summary(df, col)
     t = s["test"]
@@ -584,20 +591,14 @@ def categorical_insight(df, col):
         return out
     hi = max(tested, key=lambda g: g["rate"])
     lo = min(tested, key=lambda g: g["rate"])
-    sig = t["p"] < 0.05
+    word = dp.STRENGTH_WORD[t["effect"]].lower()
     parts = [
-        f"In this dataset the disease rate was highest in the “{hi['group']}” group "
-        f"({hi['rate']:.1f}%, n = {hi['n']:,}) and lowest in “{lo['group']}” "
-        f"({lo['rate']:.1f}%, n = {lo['n']:,}), a gap of {s['gap']:.1f} percentage points.",
-        (f"The chi-square test suggests {dp.lc(label)} and disease status are associated "
-         f"(p {t['p_text'] if t['p_text'].startswith('<') else '= ' + t['p_text']}). "
-         if sig else
-         f"The chi-square test found no clear association (p = {t['p_text']}). "),
-        f"{_strength_sentence(t['effect'], 'Cramér’s V = ' + format(t['v'], '.3f'))}"
-        + (", so a small p-value here reflects the large sample more than a strong link." if sig and t['effect'] in ("negligible", "small") else "."),
+        f"“{hi['group']}” patients had the most disease ({hi['rate']:.1f}%) and "
+        f"“{lo['group']}” the least ({lo['rate']:.1f}%), a difference of {s['gap']:.1f} points.",
+        f"Overall, {dp.lc(label)} has a {word} link with disease. " + MEANING[t["effect"]],
     ]
     if t["excluded_unknown"]:
-        parts.append(f"{t['excluded_unknown']:,} “Unknown” records are shown in the chart but excluded from the test.")
+        parts.append(f"{t['excluded_unknown']:,} patients without this detail recorded are not included.")
     out["text"] = " ".join(parts)
     if col == "Cholesterol_Level":
         nomap = df[~df["Cholesterol_Mapped"]]
@@ -618,15 +619,12 @@ def numeric_insight(df, col):
         return out
     a, b = s["groups"]
     higher = "higher" if s["diff"] > 0 else "lower"
-    sig = s["r_p"] < 0.05
+    word = dp.STRENGTH_WORD[s["effect"]].lower()
     out["text"] = (
-        f"Records with disease had a {higher} mean {dp.lc(meta['label'])} "
-        f"({b['mean']:.1f} vs {a['mean']:.1f} {meta['unit']}, difference {s['diff']:+.1f}). "
-        + (f"The point-biserial correlation is r = {s['r']:+.3f} (p {s['r_p_text'] if s['r_p_text'].startswith('<') else '= ' + s['r_p_text']}), "
-           f"a {s['effect']} association in this dataset. " if sig else
-           f"The correlation is r = {s['r']:+.3f} (p = {s['r_p_text']}), with no clear association. ")
-        + f"Only {s['n']:,} of {len(df):,} labelled records ({s['n'] / len(df) * 100:.0f}%) have a real reading; "
-          f"placeholders and impossible values were excluded, not filled."
+        f"Patients with disease had a {higher} average {dp.lc(meta['label'])} "
+        f"({b['mean']:.1f} vs {a['mean']:.1f} {meta['unit']}). "
+        f"The link with disease is {word}. " + MEANING[s["effect"]]
+        + f" Based on {s['n']:,} patients who had a real reading recorded."
     )
     return out
 

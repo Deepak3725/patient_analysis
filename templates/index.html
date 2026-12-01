@@ -31,7 +31,7 @@
       <div>
         <p class="eyebrow">Data Analysis &amp; Visualisation · Dashboard</p>
         <h1>Patient Health &amp; Disease Status</h1>
-        <p class="subtitle">Explore how demographic, lifestyle and clinical factors are <em>associated with</em> disease status in this dataset. Patterns shown here are associations, not causes or medical advice.</p>
+        <p class="subtitle">Pick a patient factor below to see how often patients with that factor have the disease. These are patterns in past records only — not causes, and not medical advice.</p>
       </div>
     </div>
     <div class="theme-switch" role="group" aria-label="Colour theme">
@@ -61,27 +61,23 @@
     <h2 id="filters-title" class="visually-hidden">Filters</h2>
     <div class="filter-row">
       <div class="field">
-        <label for="factor">Compare factor</label>
+        <label for="factor">1. Choose what to look at</label>
         <div class="select-wrap">
           <select id="factor" name="factor">
-            <optgroup label="Categorical factors">
+            <optgroup label="Patient details &amp; lifestyle">
               {% for f in factors if f.type == 'categorical' %}<option value="{{ f.value }}">{{ f.label }}</option>{% endfor %}
             </optgroup>
-            <optgroup label="Numeric readings">
+            <optgroup label="Health readings (numbers)">
               {% for f in factors if f.type == 'numeric' %}<option value="{{ f.value }}">{{ f.label }}</option>{% endfor %}
             </optgroup>
           </select>
         </div>
       </div>
       <div class="field">
-        <label for="measure">Show measure</label>
+        <label for="measure">2. Choose how to show it</label>
         <div class="select-wrap">
           <select id="measure" name="measure"></select>
         </div>
-      </div>
-      <div class="field field-type" aria-live="polite">
-        <span class="field-label">Factor type</span>
-        <span id="factor-type" class="type-chip">Categorical</span>
       </div>
     </div>
   </section>
@@ -89,26 +85,26 @@
   <!-- KPIs -->
   <section class="kpis" aria-label="Summary metrics">
     <article class="kpi">
-      <p class="kpi-label">Labelled records</p>
+      <p class="kpi-label">Patients in the data</p>
       <p class="kpi-value">{{ overall.n|num(0) }}</p>
-      <p class="kpi-caption">of {{ raw_rows|num(0) }} raw rows</p>
+      <p class="kpi-caption">with a known disease status</p>
     </article>
     <article class="kpi kpi-ring">
       <div>
-        <p class="kpi-label">Overall disease rate</p>
+        <p class="kpi-label">Patients with disease</p>
         <p class="kpi-value">{{ overall.rate|pct }}</p>
-        <p class="kpi-caption">{{ overall.disease|num(0) }} with disease</p>
+        <p class="kpi-caption">{{ overall.disease|num(0) }} patients (the average)</p>
       </div>
       <span class="ring" style="--p: {{ '%.1f'|format(overall.rate) }}" aria-hidden="true"></span>
     </article>
     <article class="kpi kpi-accent">
-      <p class="kpi-label"><span id="kpi-factor-label">Selected factor</span> · association</p>
+      <p class="kpi-label">How linked is <span id="kpi-factor-label">this factor</span> to disease?</p>
       <p class="kpi-value" id="kpi-factor-value">—</p>
       <p class="kpi-caption" id="kpi-factor-caption">&nbsp;</p>
     </article>
     <article class="kpi kpi-ring">
       <div>
-        <p class="kpi-label">Records used in comparison</p>
+        <p class="kpi-label" id="kpi-used-label">Group with most disease</p>
         <p class="kpi-value" id="kpi-used">—</p>
         <p class="kpi-caption" id="kpi-used-caption">&nbsp;</p>
       </div>
@@ -128,8 +124,8 @@
       <div class="chart-host" id="main-chart" aria-live="polite" aria-busy="true"><div class="skeleton"></div></div>
     </div>
     <aside class="card insight-card" aria-labelledby="insight-title">
-      <p class="eyebrow">Insight</p>
-      <h2 id="insight-title">Group values &amp; statistics</h2>
+      <p class="eyebrow">Findings</p>
+      <h2 id="insight-title">What the chart shows</h2>
       <div id="insight" aria-live="polite"><div class="skeleton skeleton-sm"></div></div>
     </aside>
   </section>
@@ -138,19 +134,19 @@
   <section class="card relationship" aria-labelledby="rel-title">
     <div class="card-head rel-head">
       <div>
-        <p class="eyebrow">Relationship plots</p>
-        <h2 id="rel-title">Explore <span id="rel-factor-name">the selected factor</span> in more depth</h2>
+        <p class="eyebrow">More charts</p>
+        <h2 id="rel-title">Look closer at <span id="rel-factor-name">the selected factor</span></h2>
       </div>
       <button type="button" id="rel-toggle" class="btn btn-primary" aria-expanded="false" aria-controls="rel-panel">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>
-        <span>Open relationship plots</span>
+        <span>Show more charts</span>
       </button>
     </div>
     <div id="rel-panel" class="rel-panel" hidden>
       <div class="segmented" role="radiogroup" aria-label="Graph type">
         <button type="button" role="radio" class="seg-btn" data-kind="heatmap" aria-checked="true">Heatmap</button>
         <button type="button" role="radio" class="seg-btn" data-kind="scatter" aria-checked="false">Scatter plot</button>
-        <button type="button" role="radio" class="seg-btn" data-kind="regression" aria-checked="false">Regression plot</button>
+        <button type="button" role="radio" class="seg-btn" data-kind="regression" aria-checked="false">Trend plot</button>
       </div>
       <p id="rel-note" class="helper rel-note" aria-live="polite"></p>
       <div class="rel-grid">
@@ -165,7 +161,8 @@
     <div class="card-head">
       <div>
         <p class="eyebrow">At a glance</p>
-        <h2 id="ov-title">Which factors show the strongest association?</h2>
+        <h2 id="ov-title">Which factors are most linked to disease?</h2>
+        <p class="helper">Longer bar = stronger link. Bars below 0.1 mean the factor makes very little difference.</p>
       </div>
     </div>
     <div class="chart-host" id="ov-chart"><div class="skeleton"></div></div>
@@ -176,7 +173,7 @@
 
 <footer class="site-footer">
   <div class="wrap">
-    <p>Educational analysis · associations only, not medical advice · Flask &amp; Bokeh {{ bokeh_version }}</p>
+    <p>Patterns in past patient records only · not medical advice · always use clinical judgement</p>
   </div>
 </footer>
 

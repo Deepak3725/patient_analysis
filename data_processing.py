@@ -74,8 +74,8 @@ NUMERIC = {
 FACTOR_ORDER = list(CATEGORICAL) + list(NUMERIC)
 
 MEASURES = {
-    "categorical": [("rate", "Disease rate (%)"), ("count", "Patient count")],
-    "numeric": [("mean", "Mean by disease status"), ("box", "Distribution (box plot)")],
+    "categorical": [("rate", "% of patients with disease"), ("count", "Number of patients")],
+    "numeric": [("mean", "Average reading"), ("box", "Spread of readings (box plot)")],
 }
 RELATIONSHIP_KINDS = {
     "categorical": {"heatmap": True, "scatter": False, "regression": False},
@@ -240,6 +240,10 @@ def effect_label_r(r: float) -> str:
     return "large"
 
 
+# Plain-language words for how strongly a factor is linked to disease
+STRENGTH_WORD = {"negligible": "Very weak", "small": "Weak", "moderate": "Moderate", "large": "Strong"}
+
+
 def fmt_p(p: float) -> str:
     if p is None or np.isnan(p):
         return "n/a"
@@ -255,7 +259,7 @@ def overall(df: pd.DataFrame) -> dict:
 def group_order(col: str, values) -> list:
     base = [g for g in CATEGORICAL[col]["order"] if g in set(values)]
     extra = sorted(v for v in set(values) if v not in base and v != "Unknown")
-    tail = ["Unknown"] if "Unknown" in set(values) else []
+    tail = []  # "Unknown" (not recorded) is left out of all charts and tables
     return base + extra + tail
 
 
